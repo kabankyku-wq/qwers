@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Средний балл" />
+  <title>Калькулятор оценок</title>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root {
+      --bg: #0c0c0f;
+      --card: #18181d;
+      --card-elevated: #222229;
+      --text: #f5f5f7;
+      --subtext: #9898a2;
+      --border: rgba(255, 255, 255, 0.08);
+      --accent: #0a84ff;
+      --green: #30d158;
+      --blue: #0a84ff;
+      --orange: #ff9f0a;
+      --red: #ff453a;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: calc(env(safe-area-inset-top, 16px) + 8px) 16px calc(env(safe-area-inset-bottom, 24px) + 12px);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    h1 {
+      font-size: 28px;
+      font-weight: 700;
+      margin: 8px 0 16px;
+      letter-spacing: -0.02em;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      margin-bottom: 16px;
+    }
+
+    .label-muted {
+      font-size: 14px;
+      color: var(--subtext);
+    }
+
+    .avg-value {
+      font-size: 56px;
+      font-weight: 800;
+      line-height: 1.1;
+      margin: 6px 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .preview-box {
+      display: none;
+      margin-bottom: 16px;
+      text-align: center;
+    }
+
+    .preview-box img {
+      max-width: 100%;
+      max-height: 180px;
+      border-radius: 12px;
+      object-fit: contain;
+      background: var(--card-elevated);
+      border: 1px solid var(--border);
+    }
+
+    .upload-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 15px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 17px;
+      font-weight: 600;
+      border: none;
+      border-radius: 14px;
+      cursor: pointer;
+      margin-bottom: 14px;
+    }
+
+    .upload-btn:active {
+      opacity: 0.85;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    .status {
+      text-align: center;
+      font-size: 14px;
+      color: var(--subtext);
+      margin-bottom: 14px;
+      min-height: 20px;
+    }
+
+    .grades-section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 13px;
+      color: var(--subtext);
+    }
+
+    .clear-btn {
+      background: none;
+      border: none;
+      color: var(--red);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 0;
+      cursor: pointer;
+    }
+
+    .grades-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      min-height: 44px;
+      align-items: center;
+    }
+
+    .grade-badge {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 18px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .grade-coef {
+      position: absolute;
+      right: 5px;
+      bottom: 3px;
+      font-size: 11px;
+      font-weight: 700;
+      opacity: 0.9;
+    }
+
+    .g-5 { background: rgba(48, 209, 88, 0.18); color: var(--green); }
+    .g-4 { background: rgba(10, 132, 255, 0.20); color: var(--blue); }
+    .g-3 { background: rgba(255, 159, 10, 0.18); color: var(--orange); }
+    .g-2 { background: rgba(255, 69, 58, 0.18); color: var(--red); }
+
+    .manual-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .manual-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .coef-select {
+      padding: 7px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: var(--card-elevated);
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .add-btns {
+      display: flex;
+      gap: 8px;
+    }
+
+    .add-btn {
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Калькулятор оценок</h1>
+
+  <div class="card">
+    <div class="label-muted">Средневзвешенный балл</div>
+    <div id="avgDisplay" class="avg-value">0.00</div>
+    <div id="countDisplay" class="label-muted">Оценок: 0 • Сумма весов: 0</div>
+  </div>
+
+  <div id="previewBox" class="preview-box">
+    <img id="previewImg" alt="Скриншот дневника" />
+  </div>
+
+  <label class="upload-btn" for="photoInput">
+    <span>📷 Выбрать или снять фото</span>
+  </label>
+  <input id="photoInput" type="file" accept="image/*" />
+
+  <div id="statusText" class="status"></div>
+
+  <div class="grades-section">
+    <div class="section-header">
+      <span>Оценка и коэффициент (нажмите, чтобы удалить):</span>
+      <button class="clear-btn" onclick="clearGrades()">Очистить</button>
+    </div>
+    <div id="gradesList" class="grades-list">
+      <span class="label-muted">Пока пусто</span>
+    </div>
+  </div>
+
+  <div class="manual-box">
+    <div class="manual-row">
+      <span class="label-muted">Коэффициент для новой:</span>
+      <select id="manualCoef" class="coef-select">
+        <option value="1" selected>×1 (обычная)</option>
+        <option value="2">×2</option>
+        <option value="3">×3 (контрольная)</option>
+      </select>
+    </div>
+    <div class="manual-row">
+      <span class="label-muted">Добавить вручную:</span>
+      <div class="add-btns">
+        <button class="add-btn g-2" onclick="addGrade(2)">+2</button>
+        <button class="add-btn g-3" onclick="addGrade(3)">+3</button>
+        <button class="add-btn g-4" onclick="addGrade(4)">+4</button>
+        <button class="add-btn g-5" onclick="addGrade(5)">+5</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let items = [];
+
+    function normalizeGrade(val) {
+      const n = Number(val);
+      return [2, 3, 4, 5].includes(n) ? n : null;
+    }
+
+    function normalizeCoef(val) {
+      const n = Number(val);
+      return [1, 2, 3].includes(n) ? n : 1;
+    }
+
+    const photoInput = document.getElementById('photoInput');
+    const previewBox = document.getElementById('previewBox');
+    const previewImg = document.getElementById('previewImg');
+    const statusText = document.getElementById('statusText');
+    const avgDisplay = document.getElementById('avgDisplay');
+    const countDisplay = document.getElementById('countDisplay');
+    const gradesList = document.getElementById('gradesList');
+    const manualCoefSelect = document.getElementById('manualCoef');
+
+    function preprocessImageForOCR(file) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          const scale = img.width < 1200 ? 2 : 1.5;
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const data = imageData.data;
+
+          let brightnessSum = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            brightnessSum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+          }
+          const avgBrightness = brightnessSum / (data.length / 4);
+          const isDarkBg = avgBrightness < 128;
+
+          for (let i = 0; i < data.length; i += 4) {
+            let gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+            if (isDarkBg) {
+              gray = 255 - gray;
+            }
+            const contrasted = Math.max(0, Math.min(255, (gray - 128) * 1.8 + 128));
+            const finalVal = contrasted > 145 ? 255 : 0;
+            data[i] = finalVal;
+            data[i + 1] = finalVal;
+            data[i + 2] = finalVal;
+          }
+
+          ctx.putImageData(imageData, 0, 0);
+          canvas.toBlob((blob) => {
+            if (blob) resolve(blob);
+            else reject(new Error('Canvas blob error'));
+          }, 'image/png');
+        };
+
+        img.onerror = (err) => {
+          URL.revokeObjectURL(url);
+          reject(err);
+        };
+
+        img.src = url;
+      });
+    }
+
+    function extractWeightedGrades(data) {
+      const words = Array.isArray(data?.words) ? data.words : [];
+      const tokens = [];
+
+      for (const w of words) {
+        const cleaned = (w.text || '').replace(/[^1-5]/g, '');
+        if (!cleaned) continue;
+
+        const bbox = w.bbox || {};
+        const x0 = bbox.x0 ?? 0;
+        const y0 = bbox.y0 ?? 0;
+        const x1 = bbox.x1 ?? x0;
+        const y1 = bbox.y1 ?? y0;
+        const width = Math.max(1, x1 - x0);
+        const height = Math.max(1, y1 - y0);
+
+        if (cleaned.length === 1) {
+          tokens.push({
+            digit: Number(cleaned),
+            area: width * height,
+            width,
+            height,
+            x0,
+            y0,
+            cx: (x0 + x1) / 2,
+            cy: (y0 + y1) / 2
+          });
+        } else if (cleaned.length === 2) {
+          const g = normalizeGrade(cleaned[0]);
+          const rawCoef = Number(cleaned[1]);
+          if (g && rawCoef >= 1 && rawCoef <= 5) {
+            tokens.push({
+              digit: g,
+              area: (width * 0.65) * height,
+              width: width * 0.65,
+              height,
+              x0,
+              y0,
+              cx: x0 + width * 0.3,
+              cy: (y0 + y1) / 2,
+              presetCoef: normalizeCoef(rawCoef)
+            });
+          }
+        }
+      }
+
+      if (tokens.length === 0) {
+        const fallbackText = data?.text || '';
+        const matches = fallbackText.match(/[2-5]/g) || [];
+        return matches
+          .map(d => normalizeGrade(d))
+          .filter(Boolean)
+          .map(grade => ({ grade, coef: 1 }));
+      }
+
+      const maxArea = Math.max(...tokens.map(t => t.area));
+      const mainGrades = [];
+      const coefDigits = [];
+
+      for (const t of tokens) {
+        const validGrade = normalizeGrade(t.digit);
+        if (t.area >= maxArea * 0.32 && validGrade) {
+          mainGrades.push({ ...t, digit: validGrade });
+        } else if (t.digit >= 1 && t.digit <= 5) {
+          coefDigits.push({ ...t, coef: normalizeCoef(t.digit) });
+        }
+      }
+
+      mainGrades.sort((a, b) => {
+        const rowDiff = a.y0 - b.y0;
+        if (Math.abs(rowDiff) > Math.max(a.height, b.height) * 0.6) {
+          return rowDiff;
+        }
+        return a.x0 - b.x0;
+      });
+
+      const usedCoefIndices = new Set();
+
+      return mainGrades
+        .map(g => {
+          const validGrade = normalizeGrade(g.digit);
+          if (!validGrade) return null;
+
+          if (g.presetCoef) {
+            return { grade: validGrade, coef: normalizeCoef(g.presetCoef) };
+          }
+
+          let bestIdx = -1;
+          let bestDist = Infinity;
+          const maxDx = g.width * 2.6;
+          const maxDy = g.height * 2.0;
+
+          coefDigits.forEach((c, idx) => {
+            if (usedCoefIndices.has(idx)) return;
+            const dx = c.cx - g.cx;
+            const dy = c.cy - g.cy;
+
+            if (dx >= -g.width * 0.2 && dx <= maxDx && dy >= -g.height * 0.3 && dy <= maxDy) {
+              const dist = Math.hypot(dx, dy);
+              if (dist < bestDist) {
+                bestDist = dist;
+                bestIdx = idx;
+              }
+            }
+          });
+
+          if (bestIdx !== -1) {
+            usedCoefIndices.add(bestIdx);
+            return { grade: validGrade, coef: coefDigits[bestIdx].coef };
+          }
+
+          return { grade: validGrade, coef: 1 };
+        })
+        .filter(Boolean);
+    }
+
+    photoInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const imageUrl = URL.createObjectURL(file);
+      previewImg.src = imageUrl;
+      previewBox.style.display = 'block';
+      statusText.textContent = 'Распознаю оценки и коэффициенты...';
+
+      try {
+        const processedBlob = await preprocessImageForOCR(file);
+
+        const result = await Tesseract.recognize(processedBlob, 'eng', {
+          tessedit_char_whitelist: '12345 ',
+          tessedit_pageseg_mode: '6'
+        });
+
+        items = extractWeightedGrades(result.data);
+
+        if (items.length > 0) {
+          statusText.textContent = `Найдено оценок: ${items.length} (коэффициенты 1–3).`;
+        } else {
+          statusText.textContent = 'Оценки не найдены. Обрежьте скриншот ближе к карточкам.';
+        }
+        render();
+      } catch (err) {
+        statusText.textContent = 'Ошибка при обработке изображения.';
+        console.error(err);
+      }
+    });
+
+    function addGrade(rawGrade) {
+      const grade = normalizeGrade(rawGrade);
+      if (!grade) return;
+      const coef = normalizeCoef(manualCoefSelect.value);
+      items.push({ grade, coef });
+      render();
+    }
+
+    function removeGrade(index) {
+      items.splice(index, 1);
+      render();
+    }
+
+    function clearGrades() {
+      items = [];
+      statusText.textContent = '';
+      render();
+    }
+
+    function getAvgColor(avg) {
+      if (avg >= 4.5) return 'var(--green)';
+      if (avg >= 3.5) return 'var(--blue)';
+      if (avg >= 2.5) return 'var(--orange)';
+      return avg > 0 ? 'var(--red)' : 'var(--text)';
+    }
+
+    function render() {
+      const validItems = items
+        .map(item => {
+          const grade = normalizeGrade(item?.grade);
+          if (!grade) return null;
+          return { grade, coef: normalizeCoef(item?.coef) };
+        })
+        .filter(Boolean);
+
+      items = validItems;
+
+      const count = items.length;
+      const totalWeight = items.reduce((acc, item) => acc + item.coef, 0);
+      const weightedSum = items.reduce((acc, item) => acc + item.grade * item.coef, 0);
+      const avg = totalWeight > 0 ? weightedSum / totalWeight : 0;
+
+      avgDisplay.textContent = avg.toFixed(2);
+      avgDisplay.style.color = getAvgColor(avg);
+      countDisplay.textContent = `Оценок: ${count} • Сумма весов: ${totalWeight}`;
+
+      if (count === 0) {
+        gradesList.innerHTML = '<span class="label-muted">Пока пусто</span>';
+        return;
+      }
+
+      gradesList.innerHTML = '';
+      items.forEach((item, idx) => {
+        const btn = document.createElement('button');
+        btn.className = `grade-badge g-${item.grade}`;
+        btn.title = `Оценка ${item.grade} с коэффициентом ${item.coef} (нажмите, чтобы удалить)`;
+        btn.innerHTML = `${item.grade}<span class="grade-coef">${item.coef}</span>`;
+        btn.onclick = () => removeGrade(idx);
+        gradesList.appendChild(btn);
+      });
+    }
+  </script>
+</body>
+</html>
